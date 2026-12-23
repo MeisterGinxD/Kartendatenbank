@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arcane Beasts — Card Manager</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#0b0d14;--panel:#131725;--panel2:#1a2031;--line:#30384d;
+  --text:#eef1fa;--muted:#9aa5bd;--gold:#d7ad62;--gold2:#f0d49a;
+  --purple:#8c70d8;--blue:#5e9ed8;--red:#d87575;--green:#71bd9b;
+  --shadow:0 18px 50px #0009;
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% -20%,#25203b 0,#101421 45%,var(--bg) 100%);color:var(--text);font:15px/1.45 Inter,Segoe UI,Arial,sans-serif;min-height:100vh}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.topbar{height:76px;border-bottom:1px solid #ffffff16;background:#0b0e18d9;backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:space-between;padding:0 4vw;position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:13px;font-weight:800;letter-spacing:2px}
+.brand-mark{width:38px;height:38px;border:1px solid var(--gold);border-radius:12px;display:grid;place-items:center;color:var(--gold);font-size:20px;box-shadow:inset 0 0 18px #d7ad6222}
+.brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:3px;font-weight:600}
+.top-actions{display:flex;gap:9px;align-items:center}
+.btn{border:1px solid var(--line);background:#20283a;color:var(--text);padding:9px 14px;border-radius:9px;transition:.2s}
+.btn:hover{border-color:var(--gold);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,#b58a45,#e0bd79);color:#17130c;border:0;font-weight:800}
+.btn.ghost{background:transparent}
+.tabs{display:flex;gap:5px;padding:18px 4vw 0;border-bottom:1px solid #ffffff12}
+.tab{background:transparent;border:0;color:var(--muted);padding:12px 19px;border-bottom:2px solid transparent;font-weight:700}
+.tab.active{color:var(--gold2);border-color:var(--gold)}
+main{max-width:1500px;margin:auto;padding:28px 4vw 60px}
+.page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:24px}
+.eyebrow{color:var(--gold);font-size:10px;font-weight:800;letter-spacing:3px;text-transform:uppercase}
+h1{font-size:clamp(25px,3vw,36px);margin:5px 0 4px;letter-spacing:.3px}
+.subtitle{color:var(--muted);margin:0}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+input,select,textarea{background:#0e1320;border:1px solid var(--line);color:var(--text);padding:11px 12px;border-radius:9px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+.search{flex:1;min-width:200px}
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:22px 18px;padding:10px 5px 30px}
+.card-wrap{position:relative;perspective:900px;z-index:1}
+.card-wrap:hover{z-index:5}
+.game-card{aspect-ratio:2.5/3.5;border-radius:12px;overflow:hidden;position:relative;border:1px solid #bba36a88;background:linear-gradient(160deg,#27364a,#101521 60%,#252033);box-shadow:0 9px 22px #0008;transition:transform .22s ease,box-shadow .22s ease;transform-origin:center center;cursor:pointer}
+.card-wrap:hover .game-card{transform:translateY(-9px) scale(1.045);box-shadow:0 24px 40px #000b,0 0 0 1px var(--gold)}
+.card-art{height:58%;display:grid;place-items:center;position:relative;background:radial-gradient(circle at 50% 42%,var(--art,#78609b),#1a2032 68%,#111622);overflow:hidden}
+.card-art:before,.card-art:after{content:"";position:absolute;border:1px solid #ffffff26;border-radius:50%;width:75%;aspect-ratio:1;transform:rotate(35deg)}
+.card-art:after{width:55%;transform:rotate(-35deg)}
+.art-symbol{font-size:66px;filter:drop-shadow(0 7px 9px #000b);z-index:1}.card-art img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}.art-preview{width:100%;max-height:190px;object-fit:contain;background:#0e1320;border:1px solid var(--line);border-radius:9px;padding:6px}.art-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cost{position:absolute;top:9px;left:9px;background:#9f3f48;border:2px solid #e7c3a0;border-radius:50%;width:29px;height:29px;display:grid;place-items:center;font-weight:900;font-size:12px;z-index:2}
+.card-name{position:absolute;top:calc(58% + 9px);left:10px;right:10px;font-weight:900;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-type{position:absolute;top:calc(58% + 31px);left:10px;color:var(--gold2);font-size:9px;text-transform:uppercase;letter-spacing:1.3px}
+.card-desc{position:absolute;top:calc(58% + 49px);left:10px;right:10px;color:#c1c9d9;font-size:9px;line-height:1.35;max-height:31px;overflow:hidden}
+.card-stats{position:absolute;bottom:10px;left:10px;right:10px;display:flex;justify-content:space-between;border-top:1px solid #ffffff2b;padding-top:7px;font-size:10px;font-weight:800}
+.card-faction{position:absolute;right:8px;top:8px;font-size:9px;background:#080b12a8;padding:4px 6px;border-radius:5px;color:#e8d7ae}
+.card-footer{display:flex;justify-content:space-between;align-items:center;padding:9px 2px 0;color:var(--muted);font-size:11px}
+.card-footer strong{color:var(--text)}
+.card-footer button{border:1px solid var(--line);background:#1a2030;color:var(--gold2);border-radius:7px;padding:5px 8px}
+.empty{border:1px dashed #46506a;border-radius:14px;padding:55px 20px;text-align:center;color:var(--muted);grid-column:1/-1}
+.empty .symbol{font-size:38px;color:var(--gold);margin-bottom:12px}
+.editor-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.editor-main,.side-panel,.panel{background:#121827d9;border:1px solid var(--line);border-radius:14px;padding:18px}
+.editor-main .cards-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px 14px}
+.deck-side{position:sticky;top:105px}
+.deck-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.deck-count{font-size:26px;font-weight:900;color:var(--gold2)}
+.progress{height:7px;background:#293044;border-radius:9px;overflow:hidden;margin:10px 0 18px}
+.progress span{display:block;height:100%;background:linear-gradient(90deg,#8e6bc9,#e0bb72);width:0%;transition:.25s}
+.deck-list{max-height:460px;overflow:auto}
+.deck-row{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid #ffffff12}
+.deck-row .mini{width:31px;height:43px;border-radius:4px;background:linear-gradient(145deg,#65528d,#182236);display:grid;place-items:center;font-size:16px}
+.deck-row .info{flex:1;min-width:0}
+.deck-row .info strong{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deck-row .info small{color:var(--muted);font-size:10px}
+.qty{color:var(--gold2);font-weight:800;font-size:12px}
+.remove{border:0;background:transparent;color:#d78a8a;font-size:17px;padding:3px 6px}
+.deck-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:15px}
+.deck-actions .btn{font-size:12px;padding:9px 6px}
+.saved-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.saved-card{background:#1a2132;border:1px solid var(--line);border-radius:11px;padding:15px}
+.saved-card h3{margin:0 0 5px;font-size:16px}
+.saved-card p{margin:0 0 13px;color:var(--muted);font-size:12px}
+.saved-card .actions{display:flex;gap:7px;flex-wrap:wrap}
+.saved-card .actions .btn{font-size:12px;padding:7px 9px}
+.modal-backdrop{position:fixed;inset:0;background:#05070dcc;display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.modal-backdrop.show{display:flex}
+.modal{width:min(650px,100%);max-height:90vh;overflow:auto;background:#151c2c;border:1px solid #66583d;border-radius:16px;box-shadow:var(--shadow);padding:23px}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:17px}
+.modal-head h2{margin:0}
+.close{background:transparent;border:0;color:var(--muted);font-size:25px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.5px}
+.field.full{grid-column:1/-1}
+.field textarea{min-height:76px;resize:vertical}
+.form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.notice{color:var(--muted);font-size:11px;margin-top:10px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);background:#202a3c;border:1px solid var(--gold);padding:11px 18px;border-radius:9px;opacity:0;transition:.2s;z-index:80;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.hidden{display:none!important}
+@media(max-width:900px){.editor-layout{grid-template-columns:1fr}.deck-side{position:static}.page-head{align-items:flex-start;flex-direction:column}}
+@media(max-width:560px){.topbar{padding:0 15px}.top-actions .btn{padding:8px}.tabs{padding-left:10px;padding-right:10px}.tab{padding:11px 10px;font-size:12px}main{padding:22px 14px}.cards-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 12px}.editor-main .cards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="brand-mark">✦</div><div>ARCANE BEASTS<small>CARD ARCHIVE</small></div></div>
+  <div class="top-actions">
+    <button class="btn ghost" id="exportAll">Export</button>
+    <button class="btn primary" id="newCardTop">＋ Karte erstellen</button>
+  </div>
+</header>
+<nav class="tabs">
+  <button class="tab active" data-tab="collection">Meine Karten</button>
+  <button class="tab" data-tab="editor">Deck Editor</button>
+  <button class="tab" data-tab="saved">Gespeicherte Decks</button>
+</nav>
+<main>
+  <section id="collectionPage">
+    <div class="page-head"><div><div class="eyebrow">Dein Kartenarchiv</div><h1>Meine Karten</h1><p class="subtitle">Verwalte deine Sammlung und entdecke deine Arcane Beasts.</p></div><button class="btn primary" id="newCard">＋ Neue Karte</button></div>
+    <div class="toolbar">
+      <input class="search" id="cardSearch" placeholder="Karte oder Effekt suchen …">
+      <select id="typeFilter"><option value="">Alle Kartentypen</option><option>Monster</option><option>Magie</option><option>Relikt</option><option>Ascension</option></select>
+      <select id="factionFilter"><option value="">Alle Fraktionen</option><option>Draconis</option><option>Elysion</option><option>Varonis</option><option>Neutral</option></select>
+      <button class="btn" id="importCards">Importieren (JSON / Excel)</button>
+      <input type="file" id="importFile" accept=".json,.xlsx,.xls" class="hidden">
+    </div>
+    <div class="cards-grid" id="collectionGrid"></div>
+  </section>
+
+  <section id="editorPage" class="hidden">
+    <div class="page-head"><div><div class="eyebrow">Konstruktion & Strategie</div><h1>Deck Editor</h1><p class="subtitle">Stelle dein Deck aus deiner Kartensammlung zusammen.</p></div><button class="btn primary" id="saveDeck">Deck speichern</button></div>
+    <div class="editor-layout">
+      <div class="editor-main">
+        <div class="toolbar">
+          <input class="search" id="editorSearch" placeholder="Karten für dein Deck suchen …">
+          <select id="editorType"><option value="">Alle Typen</option><option>Monster</option><option>Magie</option><option>Relikt</option><option>Ascension</option></select>
+        </div>
+        <div class="cards-grid" id="editorGrid"></div>
+      </div>
+      <aside class="side-panel deck-side">
+        <div class="deck-top"><div><div class="eyebrow">Aktuelles Deck</div><input id="deckName" value="Neues Deck" style="width:190px;margin-top:6px"></div><div class="deck-count" id="deckCount">0/40</div></div>
+        <div class="progress"><span id="deckProgress"></span></div>
+        <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:8px"><span>Deckliste</span><span id="deckStatus">Noch nicht vollständig</span></div>
+        <div class="deck-list" id="deckList"><div class="empty">Wähle Karten aus deiner Sammlung.</div></div>
+        <div class="deck-actions">
+          <button class="btn" id="clearDeck">Leeren</button><button class="btn" id="saveDeckSide">Speichern</button>
+          <button class="btn" id="downloadDeck">Deck exportieren</button><button class="btn" id="loadSaved">Deck laden</button>
+        </div>
+        <p class="notice">Hinweis: Der aktuelle Regelentwurf nennt ein 1-gegen-1-Gefährtensystem. Die Deckgröße ist hier als konfigurierbarer Arbeitswert von 40 Karten voreingestellt.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section id="savedPage" class="hidden">
+    <div class="page-head"><div><div class="eyebrow">Deine Strategien</div><h1>Gespeicherte Decks</h1><p class="subtitle">Lade frühere Decks oder verwalte deine gespeicherten Listen.</p></div></div>
+    <div id="savedGrid" class="saved-list"></div>
+  </section>
+</main>
+
+<div class="modal-backdrop" id="cardModal">
+ <div class="modal">
+  <div class="modal-head"><h2 id="cardModalTitle">Karte erstellen</h2><button class="close" data-close="cardModal">×</button></div>
+  <form id="cardForm">
+   <input type="hidden" id="editId">
+   <div class="form-grid">
+    <div class="field full"><label>KARTENNAME</label><input id="cName" required placeholder="z. B. Dragnir"></div>
+    <div class="field"><label>KARTENTYP</label><select id="cType"><option>Monster</option><option>Magie</option><option>Relikt</option><option>Ascension</option></select></div>
+    <div class="field"><label>FRAKTION</label><select id="cFaction"><option>Draconis</option><option>Elysion</option><option>Varonis</option><option>Neutral</option></select></div>
+    <div class="field"><label>KOSTEN</label><input id="cCost" type="number" min="0" value="1"></div>
+    <div class="field"><label>S-POWER</label><input id="cPower" type="number" min="0" value="200"></div>
+    <div class="field"><label>SCHUTZ</label><input id="cGuard" type="number" min="0" value="100"></div>
+    <div class="field"><label>AUSDAUER</label><input id="cStamina" type="number" min="0" value="2000"></div>
+    <div class="field"><label>SYMBOL / EMOJI</label><input id="cSymbol" maxlength="4" value="🐉"></div>
+    <div class="field"><label>ARTWORK-FARBE</label><select id="cColor"><option value="#8a4b54">Draconis · Rubin</option><option value="#9a8147">Elysion · Gold</option><option value="#6d559b">Varonis · Violett</option><option value="#397b87">Arkan · Türkis</option><option value="#56627d">Neutral · Stahl</option></select></div>
+    <div class="field full"><label>KARTEN-ARTWORK</label><input id="cArtwork" type="file" accept="image/*"><div class="art-tools"><img id="artPreview" class="art-preview hidden" alt="Artwork-Vorschau"><button type="button" class="btn ghost hidden" id="removeArtwork">Artwork entfernen</button></div><small class="notice">Bilddateien werden verkleinert gespeichert, damit deine Sammlung nicht zu viel Speicher belegt.</small></div>
+    <div class="field full"><label>EFFEKT / BESCHREIBUNG</label><textarea id="cEffect" placeholder="Beschreibe den Effekt deiner Karte …"></textarea></div>
+   </div>
+   <div class="form-actions"><button type="button" class="btn" data-close="cardModal">Abbrechen</button><button class="btn primary" type="submit">Karte speichern</button></div>
+  </form>
+ </div>
+</div>
+<div class="modal-backdrop" id="previewModal">
+ <div class="modal" style="max-width:380px">
+  <div class="modal-head"><h2>Kartenvorschau</h2><button class="close" data-close="previewModal">×</button></div>
+  <div id="previewContent"></div>
+ </div>
+</div>
+<div class="modal-backdrop" id="nameModal">
+ <div class="modal" style="max-width:400px">
+  <div class="modal-head"><h2>Deck speichern</h2><button class="close" data-close="nameModal">×</button></div>
+  <div class="field"><label>DECKNAME</label><input id="saveName" placeholder="Mein Deck"></div>
+  <div class="form-actions"><button class="btn" data-close="nameModal">Abbrechen</button><button class="btn primary" id="confirmSave">Speichern</button></div>
+ </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const uid=()=>Math.random().toString(36).slice(2,10);
+const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
+let cards=read('ab_cards',[]);
+let decks=read('ab_decks',[]);
+let currentDeck={name:'Neues Deck',items:{}};
+const saveCards=()=>localStorage.setItem('ab_cards',JSON.stringify(cards));
+const saveDecks=()=>localStorage.setItem('ab_decks',JSON.stringify(decks));
+const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2200)}
+function showTab(tab){
+ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+ ['collection','editor','saved'].forEach(t=>$(t+'Page').classList.toggle('hidden',t!==tab));
+ if(tab==='editor')renderEditor();if(tab==='saved')renderSaved();
+}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+function cardHTML(c,editor=false){
+ const stats=c.type==='Monster'||c.type==='Ascension'?`<span>⚔ ${Number(c.power)||0}</span><span>◈ ${Number(c.guard)||0}</span><span>♥ ${Number(c.stamina)||0}</span>`:`<span>${escapeHTML(c.faction)}</span><span>${escapeHTML(c.type)}</span>`;
+ return `<div class="card-wrap"><div class="game-card" style="--art:${escapeHTML(c.color||'#78609b')}" data-preview="${c.id}">
+ <div class="card-art">${c.artwork?`<img src="${c.artwork}" alt="Artwork von ${escapeHTML(c.name)}">`: `<span class="art-symbol">${escapeHTML(c.symbol||'✦')}</span>`}<span class="cost">${Number(c.cost)||0}</span><span class="card-faction">${escapeHTML(c.faction||'Neutral')}</span></div>
+ <div class="card-name">${escapeHTML(c.name)}</div><div class="card-type">${escapeHTML(c.type)}</div><div class="card-desc">${escapeHTML(c.effect||'Keine Beschreibung hinterlegt.')}</div><div class="card-stats">${stats}</div>
+ </div><div class="card-footer"><span><strong>${escapeHTML(c.name)}</strong></span>${editor?`<button data-add="${c.id}">＋ Hinzufügen</button>`:`<div class="actions"><button data-edit="${c.id}">Bearbeiten</button><button class="btn danger" data-card-delete="${c.id}">Karte löschen</button></div>`}</div></div>`;
+}
+function renderCollection(){
+ const q=$('cardSearch').value.toLowerCase(),type=$('typeFilter').value,faction=$('factionFilter').value;
+ const list=cards.filter(c=>(!type||c.type===type)&&(!faction||c.faction===faction)&&(`${c.name} ${c.effect||''}`.toLowerCase().includes(q)));
+ $('collectionGrid').innerHTML=list.length?list.map(c=>cardHTML(c)).join(''):`<div class="empty"><div class="symbol">✧</div><strong>${cards.length?'Keine passenden Karten gefunden':'Dein Archiv wartet auf seine ersten Karten.'}</strong><p>Erstelle eine Karte oder importiere deine Kartendaten als JSON.</p><button class="btn primary" onclick="openCardForm()">＋ Erste Karte erstellen</button></div>`;
+}
+function renderEditor(){
+ const q=$('editorSearch').value.toLowerCase(),type=$('editorType').value;
+ const list=cards.filter(c=>(!type||c.type===type)&&(`${c.name} ${c.effect||''}`.toLowerCase().includes(q)));
+ $('editorGrid').innerHTML=list.length?list.map(c=>cardHTML(c,true)).join(''):`<div class="empty">Noch keine passenden Karten in deiner Sammlung. Lege zuerst Karten im Reiter „Meine Karten“ an.</div>`;
+ $('deckName').value=currentDeck.name;renderDeckList();
+}
+function renderDeckList(){
+ const entries=Object.entries(currentDeck.items).filter(([,n])=>n>0);
+ const count=entries.reduce((a,[,n])=>a+n,0);
+ $('deckCount').textContent=`${count}/40`;$('deckProgress').style.width=Math.min(100,count/40*100)+'%';
+ $('deckStatus').textContent=count===40?'Deck vollständig':count>40?'Über dem Richtwert':`${40-count} Karten fehlen`;
+ $('deckList').innerHTML=entries.length?entries.map(([id,n])=>{const c=cards.find(x=>x.id===id);if(!c)return '';return `<div class="deck-row"><div class="mini">${escapeHTML(c.symbol||'✦')}</div><div class="info"><strong>${escapeHTML(c.name)}</strong><small>${escapeHTML(c.type)} · ${escapeHTML(c.faction)}</small></div><span class="qty">×${n}/3</span><button class="remove" data-remove="${id}" title="Eine Karte entfernen">−</button></div>`}).join(''):`<div class="empty">Wähle Karten aus deiner Sammlung.</div>`;
+}
+function addCard(id){const c=cards.find(x=>x.id===id);if(!c)return;const qty=currentDeck.items[id]||0;if(qty>=3){toast('Maximal 3 Exemplare derselben Karte pro Deck');return}currentDeck.items[id]=qty+1;renderDeckList();toast(`${c.name} zum Deck hinzugefügt (${qty+1}/3)`)}
+function deleteCard(id){const c=cards.find(x=>x.id===id);if(!c)return;if(!confirm(`„${c.name}“ wirklich dauerhaft aus deiner Sammlung löschen? Die Karte wird außerdem aus allen gespeicherten Decks entfernt.`))return;cards=cards.filter(x=>x.id!==id);delete currentDeck.items[id];decks.forEach(d=>{if(d.items)delete d.items[id]});saveCards();saveDecks();renderCollection();renderEditor();renderSaved();renderDeckList();toast('Karte gelöscht')}
+function removeCard(id){if(!currentDeck.items[id])return;currentDeck.items[id]--;if(!currentDeck.items[id])delete currentDeck.items[id];renderDeckList()}
+let pendingArtwork=null,removeCurrentArtwork=false;
+function showArtworkPreview(src){const img=$('artPreview'),btn=$('removeArtwork');if(src){img.src=src;img.classList.remove('hidden');btn.classList.remove('hidden')}else{img.removeAttribute('src');img.classList.add('hidden');btn.classList.add('hidden')}}
+$('cArtwork').addEventListener('change',async()=>{const file=$('cArtwork').files[0];if(!file)return;try{pendingArtwork=await compressImage(file);removeCurrentArtwork=false;showArtworkPreview(pendingArtwork)}catch(err){alert('Das Bild konnte nicht verarbeitet werden.');$('cArtwork').value=''}});
+$('removeArtwork').addEventListener('click',()=>{pendingArtwork=null;removeCurrentArtwork=true;$('cArtwork').value='';showArtworkPreview(null)});
+function compressImage(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=reject;reader.onload=()=>{const img=new Image();img.onerror=reject;img.onload=()=>{const max=900,scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/jpeg',0.82))};img.src=reader.result};reader.readAsDataURL(file)})}
+function openCardForm(id=null){
+ $('cardForm').reset();pendingArtwork=null;removeCurrentArtwork=false;showArtworkPreview(null);$('editId').value='';$('cCost').value=1;$('cPower').value=200;$('cGuard').value=100;$('cStamina').value=2000;$('cSymbol').value='🐉';
+ $('cardModalTitle').textContent=id?'Karte bearbeiten':'Neue Karte erstellen';
+ if(id){const c=cards.find(x=>x.id===id);if(!c)return;$('editId').value=id;$('cName').value=c.name;$('cType').value=c.type;$('cFaction').value=c.faction;$('cCost').value=c.cost;$('cPower').value=c.power;$('cGuard').value=c.guard;$('cStamina').value=c.stamina;$('cSymbol').value=c.symbol;$('cColor').value=c.color;$('cEffect').value=c.effect||'';pendingArtwork=c.artwork||null;showArtworkPreview(pendingArtwork)}
+ $('cardModal').classList.add('show');
+}
+window.openCardForm=openCardForm;
+$('cardForm').addEventListener('submit',e=>{
+ e.preventDefault();const id=$('editId').value||uid();
+ const old=cards.find(x=>x.id===id);const c={id,name:$('cName').value.trim(),type:$('cType').value,faction:$('cFaction').value,cost:+$('cCost').value,power:+$('cPower').value,guard:+$('cGuard').value,stamina:+$('cStamina').value,symbol:$('cSymbol').value,color:$('cColor').value,effect:$('cEffect').value.trim(),artwork:removeCurrentArtwork?null:(pendingArtwork??old?.artwork??null)};
+ const idx=cards.findIndex(x=>x.id===id);if(idx>=0)cards[idx]=c;else cards.push(c);
+ saveCards();$('cardModal').classList.remove('show');renderCollection();renderEditor();toast(idx>=0?'Karte aktualisiert':'Karte erstellt');
+});
+function saveCurrent(name){
+ currentDeck.name=name||currentDeck.name||'Unbenanntes Deck';
+ const snapshot={id:uid(),name:currentDeck.name,items:{...currentDeck.items},updated:new Date().toLocaleString('de-DE')};
+ const existing=decks.findIndex(d=>d.name===snapshot.name);
+ if(existing>=0){snapshot.id=decks[existing].id;decks[existing]=snapshot}else decks.push(snapshot);
+ saveDecks();currentDeck={name:snapshot.name,items:{...snapshot.items}};renderDeckList();renderSaved();toast('Deck gespeichert');
+}
+function renderSaved(){
+ $('savedGrid').innerHTML=decks.length?decks.map(d=>{const n=Object.values(d.items).reduce((a,b)=>a+b,0);return `<article class="saved-card"><h3>${escapeHTML(d.name)}</h3><p>${n} Karten · zuletzt gespeichert: ${escapeHTML(d.updated||'—')}</p><div class="actions"><button class="btn primary" data-load="${d.id}">Laden</button><button class="btn" data-rename="${d.id}">Umbenennen</button><button class="btn" data-delete="${d.id}">Löschen</button><button class="btn" data-deckexport="${d.id}">Export</button></div></article>`}).join(''):`<div class="empty"><div class="symbol">♜</div><strong>Noch keine gespeicherten Decks.</strong><p>Erstelle im Deck Editor deine erste Liste und speichere sie.</p></div>`;
+}
+function limitDeckItems(items){const limited={};Object.entries(items||{}).forEach(([id,n])=>{const qty=Math.min(3,Math.max(0,Number(n)||0));if(qty)limited[id]=qty});return limited}
+function loadDeck(id){const d=decks.find(x=>x.id===id);if(!d)return;currentDeck={name:d.name,items:limitDeckItems(d.items)};showTab('editor');renderEditor();toast(`${d.name} geladen (max. 3 je Karte)`)}
+function preview(id){
+ const c=cards.find(x=>x.id===id);if(!c)return;
+ $('previewContent').innerHTML=`<div style="max-width:260px;margin:auto">${cardHTML(c)}</div><p style="color:var(--muted);font-size:12px;margin-top:15px">${escapeHTML(c.effect||'Keine Beschreibung hinterlegt.')}</p>`;
+ $('previewModal').classList.add('show');
+}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-add],[data-edit],[data-remove],[data-preview],[data-load],[data-delete],[data-rename],[data-deckexport],[data-card-delete],[data-close]');
+ if(!t)return;
+ if(t.dataset.add)addCard(t.dataset.add);
+ if(t.dataset.edit)openCardForm(t.dataset.edit);
+ if(t.dataset.cardDelete)deleteCard(t.dataset.cardDelete);
+ if(t.dataset.remove)removeCard(t.dataset.remove);
+ if(t.dataset.preview)preview(t.dataset.preview);
+ if(t.dataset.load)loadDeck(t.dataset.load);
+ if(t.dataset.delete){if(confirm('Dieses Deck wirklich löschen?')){decks=decks.filter(d=>d.id!==t.dataset.delete);saveDecks();renderSaved();toast('Deck gelöscht')}}
+ if(t.dataset.rename){const d=decks.find(x=>x.id===t.dataset.rename);const n=prompt('Neuer Deckname:',d?.name||'');if(n?.trim()){d.name=n.trim();saveDecks();renderSaved()}}
+ if(t.dataset.deckexport){const d=decks.find(x=>x.id===t.dataset.deckexport);downloadJSON(d,`${d.name}.json`)}
+ if(t.dataset.close)$(t.dataset.close).classList.remove('show');
+});
+$('newCard').onclick=$('newCardTop').onclick=()=>openCardForm();
+['cardSearch','typeFilter','factionFilter'].forEach(id=>$(id).addEventListener('input',renderCollection));
+['editorSearch','editorType'].forEach(id=>$(id).addEventListener('input',renderEditor));
+$('deckName').addEventListener('input',()=>currentDeck.name=$('deckName').value);
+$('clearDeck').onclick=()=>{if(confirm('Aktuelle Deckliste wirklich leeren?')){currentDeck.items={};renderDeckList()}};
+$('saveDeck').onclick=$('saveDeckSide').onclick=()=>{$('saveName').value=currentDeck.name;$('nameModal').classList.add('show')};
+$('confirmSave').onclick=()=>{const name=$('saveName').value.trim();if(!name){toast('Bitte einen Decknamen eingeben');return}$('nameModal').classList.remove('show');saveCurrent(name)};
+$('loadSaved').onclick=()=>showTab('saved');
+function downloadJSON(data,filename){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();URL.revokeObjectURL(a.href)}
+$('downloadDeck').onclick=()=>downloadJSON({name:currentDeck.name,items:currentDeck.items,cards:cards.filter(c=>currentDeck.items[c.id])},`${currentDeck.name||'deck'}.json`);
+$('exportAll').onclick=()=>downloadJSON({format:'ArcaneBeastsArchive',version:1,cards,decks},'arcane-beasts-backup.json');
+$('importCards').onclick=()=>$('importFile').click();
+function normalizeHeader(value){return String(value??'').toLowerCase().trim().replace(/[ä]/g,'ae').replace(/[ö]/g,'oe').replace(/[ü]/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]/g,'')}
+function mapSpreadsheetRow(row){
+ const normalized={};Object.entries(row).forEach(([k,v])=>normalized[normalizeHeader(k)]=v);
+ const pick=(...keys)=>{for(const k of keys){const v=normalized[normalizeHeader(k)];if(v!==undefined&&v!==null&&v!=='')return v}return ''};
+ const name=pick('Kartenname','Name','Card Name','Cardname');
+ if(!String(name).trim())return null;
+ const type=pick('Kartentyp','Typ','Type')||'Monster';
+ const faction=pick('Fraktion','Faction')||'Neutral';
+ return {id:uid(),name:String(name).trim(),type:String(type),faction:String(faction),cost:Number(pick('Kosten','Cost'))||0,power:Number(pick('S-Power','SPower','Power'))||0,guard:Number(pick('Schutz','Guard'))||0,stamina:Number(pick('Ausdauer','Stamina'))||0,symbol:String(pick('Symbol','Emoji'))||'✦',color:String(pick('Farbe','Color'))||'#78609b',effect:String(pick('Effekt','Beschreibung','Effect','Description'))};
+}
+$('importFile').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  let incoming=[];
+  if(/\.xlsx?$/i.test(file.name)){
+   if(typeof XLSX==='undefined')throw new Error('Excel-Bibliothek nicht geladen. Bitte Internetverbindung prüfen.');
+   const workbook=XLSX.read(await file.arrayBuffer(),{type:'array'});
+   const sheet=workbook.Sheets[workbook.SheetNames[0]];
+   if(!sheet)throw new Error('Die Excel-Datei enthält kein Tabellenblatt.');
+   incoming=XLSX.utils.sheet_to_json(sheet,{defval:''}).map(mapSpreadsheetRow).filter(Boolean);
+  }else{
+   const data=JSON.parse(await file.text());incoming=Array.isArray(data)?data:(data.cards||[]);
+   if(!Array.isArray(incoming))throw new Error('Keine Kartenliste gefunden');
+  }
+  if(!incoming.length)throw new Error('Keine Karten mit einer erkennbaren Namensspalte gefunden.');
+  incoming.forEach(c=>{if(!c.id)c.id=uid();const i=cards.findIndex(x=>x.id===c.id);if(i>=0)cards[i]={...cards[i],...c};else cards.push(c)});
+  saveCards();renderCollection();renderEditor();toast(`${incoming.length} Karten importiert`);
+ }catch(err){alert('Import fehlgeschlagen: '+err.message+'\n\nExcel erwartet eine Kopfzeile mit mindestens einer Spalte „Name“ oder „Kartenname“.')}
+ e.target.value='';
+};
+$('exportAll').title='Sammlung und Decks als JSON sichern';
+document.querySelectorAll('.modal-backdrop').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('show')}));
+renderCollection();renderSaved();
+</script>
+</body>
+</html>
